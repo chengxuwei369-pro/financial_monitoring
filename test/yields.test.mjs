@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {parseBonds} from '../lib/yields.mjs'
-import {selectBond} from '../public/bonds.mjs'
+import {selectBond} from '../public/bonds.js'
 const t=Date.parse('2026-12-15T11:55:00Z')
 const raw=JSON.stringify({code:20000,data:{
   fields:['prod_code','update_time','prod_name','preclose_px','last_px'],

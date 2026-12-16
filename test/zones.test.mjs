@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { barsFor, zones, levelState } from '../public/monitor.mjs'
+import { barsFor, zones, levelState } from '../public/monitor.js'
 
 const minute = 60_000
 const step = 5 * minute

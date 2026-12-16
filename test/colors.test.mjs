@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {color,signalColor,zoneColor} from '../public/ui.mjs'
+import {color,signalColor,zoneColor} from '../public/ui.js'
 
 test('各项日变化与技术信号使用同一方向，零值和超买超卖保持中性',()=>{
   assert.deepEqual([1,-1,0,null].map(color),['up','down','',''])

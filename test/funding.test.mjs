@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {fundingBrief} from '../public/funding.mjs'
+import {fundingBrief} from '../public/funding.js'
 
 const now=Date.parse('2026-12-16T10:00:00Z')
 function sample(gaps=[1,1,0,-2,-1],loans=[0,0,1,2,0.02]){

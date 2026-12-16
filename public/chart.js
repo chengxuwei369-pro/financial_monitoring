@@ -1,5 +1,5 @@
-import {$,fmt,clock,title,when,esc,signalColor,zoneColor} from './ui.mjs'
-import {zoneTitle} from './monitor.mjs'
+import {$,fmt,clock,title,when,esc,signalColor,zoneColor} from './ui.js'
+import {zoneTitle} from './monitor.js'
 
 const chart=$('chart'), tip=$('tip')
 let hover=null, timer, lastDraw

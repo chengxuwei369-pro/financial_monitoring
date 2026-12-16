@@ -1,6 +1,6 @@
-import {selectBond} from './bonds.mjs'
-import {openHourly} from './hourly.mjs'
-import {$,fmt,sign,ago,color,clock,esc,when,link,showSheet,icon,tabs} from './ui.mjs'
+import {selectBond} from './bonds.js'
+import {openHourly} from './hourly.js'
+import {$,fmt,sign,ago,color,clock,esc,when,link,showSheet,icon,tabs} from './ui.js'
 const symbols={
   dxy:['美元指数','DXY',3],usdjpy:['美元兑日元','USD/JPY',3],usdcny:['在岸人民币','USD/CNY',4],usdcnh:['离岸人民币','USD/CNH',4],
   us2y:['2 年美债','US 2Y',2],us10y:['10 年美债','US 10Y',2],real10y:['10 年实际收益率','US 10Y TIPS',2]

@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Latency} from '../public/latency.mjs'
-import {historyIsCurrent,zoneTitle} from '../public/monitor.mjs'
+import {Latency} from '../public/latency.js'
+import {historyIsCurrent,zoneTitle} from '../public/monitor.js'
 
 const packet = i=>({source:'A',ts:i*2000,received:i*2000+50,browser:i*2000+80,frame:i*2000+90})
 

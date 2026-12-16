@@ -11,7 +11,7 @@ import {createQuoteSource} from './lib/quote-source.mjs'
 import {fetchHistory, quoteInterval} from './lib/gold.mjs'
 import {fetchFed} from './lib/fed.mjs'
 import {fetchTreasury} from './lib/treasury.mjs'
-import {ageStatus} from './public/monitor.mjs'
+import {ageStatus} from './public/monitor.js'
 
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 8787)
@@ -170,7 +170,7 @@ setInterval(() => {
   for (const args of schedules) refresh(...args)
 }, 2000).unref()
 
-const mime = {html:'text/html',css:'text/css',mjs:'text/javascript',svg:'image/svg+xml'}
+const mime = {html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'}
 const server = http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -185,7 +185,7 @@ const server = http.createServer(async (req,res) => {
   if (path === '/api/events') return connect(res)
   if (path === '/api/time') return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(Date.now()))
   const file = path === '/' ? 'index.html' : path.slice(1)
-  if (/^[a-z-]+\.(html|css|mjs|svg)$/.test(file)) {
+  if (/^[a-z-]+\.(html|css|js|svg)$/.test(file)) {
     try {
       const body = await readFile(new URL('public/' + file, import.meta.url))
       res.writeHead(200, {'Content-Type': mime[file.split('.')[1]] + '; charset=utf-8'}).end(body)

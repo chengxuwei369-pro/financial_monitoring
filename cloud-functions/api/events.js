@@ -1,3 +1,4 @@
+import {cloudQuote,cloudCross} from '../../lib/cloud-market.mjs'
 import {fetchNews} from '../../lib/news.mjs'
 import {fetchLiquidity} from '../../lib/liquidity.mjs'
 import {fetchBonds} from '../../lib/yields.mjs'
@@ -14,49 +15,60 @@ const jin10 = createJin10()
 const quoteSource = createQuoteSource(jin10)
 const source = jin10.enabled ? '金十 MCP' : 'Swissquote'
 
-const safe = async load => {
+const cache=new Map()
+const feeds={
+  history:[fetchHistory,30000],cross:[()=>cloudCross(fetchCross),30000],bonds:[fetchBonds,30000],
+  news:[()=>fetchNews(undefined,Date.now(),jin10),60000],dxy:[fetchDxy,180000],
+  xauHour:[fetchXauHour,180000],fed:[fetchFed,180000],treasury:[fetchTreasury,180000],
+  liquidity:[fetchLiquidity,900000]
+}
+async function load(name){
+  const [read,ttl]=feeds[name]
+  const prior=cache.get(name)
+  if(prior && Date.now()-prior.checked<ttl)return prior
+  let timer
   try {
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6500))
-    return await Promise.race([load(), timeout])
-  }
-  catch { return {errors: ['数据源访问失败']} }
+    const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),20000)})
+    const result={...await Promise.race([read(),timeout]),checked:Date.now()}
+    if(!result.errors?.length)cache.set(name,result)
+    return result
+  }catch{return {errors:['数据源访问失败'],checked:Date.now()}}
+  finally{clearTimeout(timer)}
 }
 
-const event = (name, data) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`
-
-export async function onRequestGet(context) {
-  const started = Date.now()
-  const signal = context.request.signal
-  const encoder = new TextEncoder()
-  const body = new ReadableStream({
-    async start(controller) {
-      controller.enqueue(encoder.encode(event('init', {source, stream: false, last: null, time: Date.now()})))
-      const [quote, history, cross, bonds, news, dxy, xauHour, fed, treasury, liquidity] =
-        await Promise.all([
-          safe(() => quoteSource(signal)), safe(fetchHistory), safe(fetchCross), safe(fetchBonds),
-          safe(() => fetchNews(undefined, Date.now(), jin10)), safe(fetchDxy), safe(fetchXauHour),
-          safe(fetchFed), safe(fetchTreasury), safe(fetchLiquidity)
-        ])
-      const rest = [
-        quote?.price
-          ? event('quote', {...quote, source: quote.source || source, received: Date.now()})
-          : event('fault', '现货行情源暂时不可用'),
-        ...[
-          ['history', history], ['cross', cross], ['bonds', bonds], ['news', news],
-          ['dxy', dxy], ['xauHour', xauHour], ['fed', fed], ['treasury', treasury], ['liquidity', liquidity]
-        ].map(([name, data]) => event(name, {...data, checked: data?.checked || Date.now()})),
-        event('pulse', Date.now()),
-        event('server', {mode: 'edgeone-cloud-function', elapsed: Date.now() - started})
-      ].join('')
-      controller.enqueue(encoder.encode(rest))
-      controller.close()
+export function onRequestGet({request}){
+  const abort=new AbortController()
+  const signal=abort.signal
+  const cancel=()=>abort.abort()
+  request.signal?.addEventListener('abort',cancel,{once:true})
+  const encoder=new TextEncoder()
+  const body=new ReadableStream({
+    cancel,
+    async start(controller){
+      const send=(name,data)=>{
+        if(!signal.aborted)controller.enqueue(encoder.encode('event: '+name+'\ndata: '+JSON.stringify(data)+'\n\n'))
+      }
+      controller.enqueue(encoder.encode('retry: 500\n\n'))
+      send('init',{source,stream:false,cloud:true,time:Date.now()})
+      const tasks=Object.keys(feeds).map(async name=>send(name,await load(name)))
+      const end=Date.now()+23500
+      let last=0
+      while(!signal.aborted && Date.now()<end){
+        const begin=Date.now()
+        const tick=AbortSignal.any([signal,AbortSignal.timeout(Math.max(1,Math.min(4000,end-begin)))])
+        const q=await cloudQuote(quoteSource,tick)
+        if(!q)send('fault','现货行情源暂时不可用')
+        else if(q.ts>last){send('quote',q);last=q.ts}
+        send('pulse',Date.now())
+        await new Promise(resolve=>setTimeout(resolve,Math.max(0,Math.min(end-Date.now(),begin+2000-Date.now()))))
+      }
+      await Promise.all(tasks)
+      if(!signal.aborted){
+        send('complete',Date.now())
+        controller.close()
+      }
+      request.signal?.removeEventListener('abort',cancel)
     }
   })
-  return new Response(body, {
-    headers: {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-store',
-      'access-control-allow-origin': '*'
-    }
-  })
+  return new Response(body,{headers:{'content-type':'text/event-stream; charset=utf-8','cache-control':'no-store, no-transform'}})
 }

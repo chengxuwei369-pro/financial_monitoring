@@ -1,5 +1,5 @@
-import {fundingBrief} from './funding.mjs'
-import {$,color,fmt,sign,link,when,showSheet} from './ui.mjs'
+import {fundingBrief} from './funding.js'
+import {$,color,fmt,sign,link,when,showSheet} from './ui.js'
 
 const blue='var(--blue)', gold='var(--gold)', red='var(--up)', green='var(--down)'
 const rates=[['EFFR',blue],['SOFR',gold],['IORB',red],['ON RRP',green]]

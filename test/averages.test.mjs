@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {hourlyAverages,hourlyState,periods} from '../public/averages.mjs'
+import {hourlyAverages,hourlyState,periods} from '../public/averages.js'
 const h=3600000
 const points=Array.from({length:700},(_,i)=>[(i+1)*h,i+1])
 test('EMA 首值为完整窗口均值，使用标准平滑系数逐小时更新',()=>{

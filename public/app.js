@@ -1,10 +1,10 @@
-import {updateLiquidity} from './liquidity.mjs'
-import {updateHourly,hourlyQuote} from './hourly.mjs'
-import {$,esc,fmt,sign,color,clock,when,ago,icon,tabs,link,showSheet} from './ui.mjs'
-import {setMinutes,prepare,renderTechnical} from './reading.mjs'
-import {updateMarket,refreshTime} from './markets.mjs'
-import {ageStatus} from './monitor.mjs'
-import {Latency} from './latency.mjs'
+import {updateLiquidity} from './liquidity.js'
+import {updateHourly,hourlyQuote} from './hourly.js'
+import {$,esc,fmt,sign,color,clock,when,ago,icon,tabs,link,showSheet} from './ui.js'
+import {setMinutes,prepare,renderTechnical} from './reading.js'
+import {updateMarket,refreshTime} from './markets.js'
+import {ageStatus} from './monitor.js'
+import {Latency} from './latency.js'
 
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon))
 $('close').onclick=()=>$('sheet').close()
@@ -15,7 +15,7 @@ const now=()=>Date.now()+offset
 const status=document.querySelector('.live')
 const latency=new Latency()
 function active() {
-  if (document.hidden || !es || es.readyState!==1 || fault) return 'offline'
+  if (document.hidden || !es || (!rolling && es.readyState!==1) || fault) return 'offline'
   if (!sync) return 'waiting'
   return ageStatus(quote,now())
 }
@@ -64,14 +64,15 @@ function latencyPanel() {
 }
 function showTiming() {
   const q=quote
+  const isWall=source==='华尔街见闻'
   const isJin=source==='金十 MCP'
   const ts=t=>t?when(t).slice(0,5)+' '+clock(t,23):'—'
-  const timing=q?`<dl><dt>源报价</dt><dd>${ts(q.ts)}</dd><dt>本机服务收到</dt><dd>${ts(q.received)}</dd>
+  const timing=q?`<dl><dt>源报价</dt><dd>${ts(q.ts)}</dd><dt>行情服务收到</dt><dd>${ts(q.received)}</dd>
     <dt>浏览器收到</dt><dd>${ts(q.browser)}</dd><dt>页面绘制前</dt><dd>${ts(q.frame)}</dd></dl>`:''
   showSheet('报价与数据时效',`<h3>${source||'XAU/USD'} · ${stream?'WebSocket 推流':'约 2 秒轮询'}</h3>
-    <p>${fault?esc(fault)+'。':''}伦敦现货黄金的国际参考价，单位为美元/金衡盎司。${stream?'使用行情商提供的现货参考价字段，源时间精确到秒。':isJin?'金十授权现货快照。轮询可能跳过部分报价。':'取瑞讯 AT 标准档买卖报价的中间值。两次请求之间的波动可能被跳过。'}超过 5 秒视为过期，停止盘中比较。</p>
-    ${timing}<p>以上为打开此面板时的快照。时间按本机服务时钟估计，绘制前指浏览器下一帧回调，不含屏幕显示耗时。${q?.bid?'该笔买价 '+fmt(q.bid)+'，卖价 '+fmt(q.ask)+'。':''}</p>
-    ${link(stream?'https://twelvedata.com/docs/websocket/websocket-getting-started':isJin?'https://mcp.jin10.com/app/doc.html':'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD',source+' 行情来源')}
+    <p>${fault?esc(fault)+'。':''}伦敦现货黄金的国际参考价，单位为美元/金衡盎司。${stream?'使用行情商提供的现货参考价字段，源时间精确到秒。':isWall?'华尔街见闻 XAUUSD.OTC 现货快照。':isJin?'金十授权现货快照。轮询可能跳过部分报价。':'取瑞讯 AT 标准档买卖报价的中间值。两次请求之间的波动可能被跳过。'}超过 5 秒视为过期，停止盘中比较。</p>
+    ${timing}<p>以上为打开此面板时的快照。时间按行情服务时钟估计，绘制前指浏览器下一帧回调，不含屏幕显示耗时。${q?.bid?'该笔买价 '+fmt(q.bid)+'，卖价 '+fmt(q.ask)+'。':''}</p>
+    ${link(stream?'https://twelvedata.com/docs/websocket/websocket-getting-started':isWall?'https://wallstreetcn.com/markets':isJin?'https://mcp.jin10.com/app/doc.html':'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD',source+' 行情来源')}
     ${latencyPanel()}
     <h3>走势和参考昨收</h3>
     <p>金线来自${esc(history?.source)} 的 XAU/USD 参考价，每 30 秒读取，仅采用已完成的分钟线。5 和 15 分钟线由完整分钟线汇总。金色虚线是独立的盘中报价，不参与指标计算。不同来源可能存在价差。</p>
@@ -86,7 +87,7 @@ function showTiming() {
 for(const id of ['age','sources','timing'])$(id).onclick=showTiming
 tabs('periods','minutes',value=>{setMinutes(Number(value));prepare(history,now());redraw()})
 
-let generation=0
+let generation=0,rolling=false
 async function calibrate(g) {
   const start=Date.now()
   try {
@@ -97,6 +98,7 @@ async function calibrate(g) {
   } catch {}
 }
 function stop() {
+  rolling=false
   generation++
   latency.reset()
   es?.close()
@@ -121,14 +123,20 @@ function connect() {
       callback(JSON.parse(e.data))
     })
   }
+  listen('complete',()=>{rolling=true})
   listen('init',data=>{
+    if(data.cloud && rolling){
+      rolling=false
+      calibrate(g)
+      return
+    }
     latency.reset()
     source=data.source
     stream=data.stream
     fault=''
     quote=null
     sync=0
-    offset=data.time-Date.now()
+    offset=data.cloud?0:data.time-Date.now()
     if(Math.abs(offset)<25)offset=0
     calibrate(g)
     // A cached last price is a historical observation only, never a fresh tick.
@@ -144,6 +152,7 @@ function connect() {
     updateAge(true)
   })
   listen('quote',q=>{
+    if(quote && q.ts<quote.ts)return
     source=q.source
     quote={...q,browser:now()}
     sync=1
@@ -172,7 +181,8 @@ function connect() {
   listen('fault',reason=>{fault=reason;updateAge(true)})
   client.onerror=()=>{
     if (generation!==g)return
-    fault='与本机服务的连接中断，正在重连'
+    if(rolling && client.readyState===0){updateAge();return}
+    fault='与行情服务的连接中断，正在重连'
     hourlyQuote('dxy',null,now())
     sync=0
     updateAge(true)

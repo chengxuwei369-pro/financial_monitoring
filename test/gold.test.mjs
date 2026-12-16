@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseSwiss, parseMinutes, referenceClose } from '../lib/gold.mjs'
-import { ageStatus } from '../public/monitor.mjs'
+import { ageStatus } from '../public/monitor.js'
 
 const minute = 60_000
 const start = Date.parse('2026-01-01T00:00:00+08:00')

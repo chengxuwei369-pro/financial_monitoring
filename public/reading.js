@@ -1,7 +1,7 @@
-import {$,fmt,color,signalColor,zoneColor,clock,when,title,esc,showSheet,icon} from './ui.mjs'
-import {barsFor,zones,levelState,zoneTitle,historyIsCurrent} from './monitor.mjs'
-import {analyze} from './technical.mjs'
-import {draw} from './chart.mjs'
+import {$,fmt,color,signalColor,zoneColor,clock,when,title,esc,showSheet,icon} from './ui.js'
+import {barsFor,zones,levelState,zoneTitle,historyIsCurrent} from './monitor.js'
+import {analyze} from './technical.js'
+import {draw} from './chart.js'
 
 let minutes=5,bars=[],levels={},analysis={},markers=true
 let last, live, delayed, failed, loaded, origin, latestMinute

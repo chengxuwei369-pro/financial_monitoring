@@ -1,5 +1,5 @@
-import {$,color,esc,ago,fmt,clock,when,link,showSheet,tabs} from './ui.mjs'
-import {hourlyAverages,hourlyCurrent,hourlyState,periods} from './averages.mjs'
+import {$,color,esc,ago,fmt,clock,when,link,showSheet,tabs} from './ui.js'
+import {hourlyAverages,hourlyCurrent,hourlyState,periods} from './averages.js'
 const colors=['var(--type)','var(--chart-gold)','var(--aqua)','var(--purple)']
 const feeds={}, prices={}
 let selected='xauHour',now=0,view,timer

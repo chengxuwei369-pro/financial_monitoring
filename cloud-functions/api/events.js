@@ -1,6 +1,6 @@
 import {cloudQuote,cloudCross} from '../../lib/cloud-market.mjs'
 import {fetchNews} from '../../lib/news.mjs'
-import {fetchLiquidity} from '../../lib/liquidity.mjs'
+import {liquidityLoader} from '../../lib/liquidity.mjs'
 import {fetchBonds} from '../../lib/yields.mjs'
 import {fetchCross} from '../../lib/cross.mjs'
 import {createJin10} from '../../lib/jin10.mjs'
@@ -15,6 +15,12 @@ const jin10 = createJin10()
 const quoteSource = createQuoteSource(jin10)
 const source = jin10.enabled ? '金十 MCP' : 'Swissquote'
 
+// Bound the whole set by one request deadline, independent of the news queue.
+const fetchLiquidity=liquidityLoader(async url=>{
+  const response=await fetch(url,{signal:AbortSignal.timeout(14500)})
+  if(!response.ok)throw Error('官方数据不可用')
+  return response.text()
+},Date.now,9)
 const cache=new Map()
 const feeds={
   history:[fetchHistory,30000],cross:[()=>cloudCross(fetchCross),30000],bonds:[fetchBonds,30000],
@@ -25,7 +31,7 @@ const feeds={
 async function load(name){
   const [read,ttl]=feeds[name]
   const prior=cache.get(name)
-  if(prior && Date.now()-prior.checked<ttl)return prior
+  if(prior && Date.now()-prior.checked<ttl-6500)return prior
   let timer
   try {
     const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),20000)})

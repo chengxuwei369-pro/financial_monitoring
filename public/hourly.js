@@ -53,7 +53,7 @@ function quoteLine() {
   const q=prices[selected]
   const fresh=q&&!q.cached&&now-q.ts<= (selected==='dxy'?120000:5000) && now-q.ts>=-1000
   const amount=fresh?number(q.value):'—'
-  const label=q?(fresh?(selected==='dxy'?'新浪 · ':'')+clock(q.ts):'报价延迟'):'等待报价'
+  const label=q?(fresh?(selected==='dxy'?esc(q.source)+' · ':'')+clock(q.ts):'报价延迟'):'等待报价'
   $('hourPrice').innerHTML=`<span class="symbol">${name()}</span><strong class="${fresh?color(q.change):''}">${amount}</strong> <small>${label}</small>`
   const data=feeds[selected]
   if(!data)return
@@ -104,10 +104,10 @@ $('hourFoot').onclick=e=>{
   const data=feeds[selected]
   const t=data.rows.at(-1)?.[0]
   showSheet(name()+' · 1 小时趋势',`<h3>${esc(data.source)}</h3><p>${esc(data.note)}<br>最近检查于 ${when(data.checked)}。${t?'上次收盘在 '+when(t)+'，距今 '+ago(now-t)+'。':''}</p>
-    ${data.url?link(data.url,'小时行情来源'):''} ${selected==='dxy'?link('https://finance.sina.com.cn/money/forex/hq/DINIW.shtml','新浪指数报价'):''}
+    ${data.url?link(data.url,'小时行情来源'):''} ${selected==='dxy'&&prices.dxy?.url?link(prices.dxy.url,'指数报价'):''}
     <h3>怎么看这四条线</h3><p>主线是每小时收盘价，黄、绿、紫线分别是 20、50 和 200 小时指数移动平均。越短的线对最近的价格越敏感。手指沿图滑动可核对任一收盘点。</p>
     <p>每条线先取完整窗口的简单平均，之后以 2 ÷（周期 + 1）加权更新。用全部 ${data.rows.length} 根收盘值计算，仅展示最近一段。横轴按交易小时排列，休市时段不补点。三线最大间距小于收盘的 0.1% 时显示为靠近。</p>
-    <p>本图的趋势描述仅使用已收盘的小时数据。上方最新价来自${selected==='dxy'?'新浪美元指数':'顶部现货源'}，与历史源可能有价差。报价或小时线已过期时暂停相对位置比较。</p>`)
+    <p>本图的趋势描述仅使用已收盘的小时数据。上方最新价来自${selected==='dxy'?esc(prices.dxy?.source||'关联市场'):'顶部现货源'}，与历史源可能有价差。报价或小时线已过期时暂停相对位置比较。</p>`)
 }
 function clear(){tip.hidden=true;$('hourCursor')?.replaceChildren()}
 svg.onpointerdown=svg.onpointermove=e=>{

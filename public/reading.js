@@ -4,7 +4,7 @@ import {analyze} from './technical.js'
 import {draw} from './chart.js'
 
 let minutes=5,bars=[],levels={},analysis={},markers=true
-let last, live, delayed, failed, loaded, origin, latestMinute
+let last, live, delayed, failed, loaded, origin="现货数据", latestMinute
 const sides=['support','resistance']
 const hm=t=>clock(t,16)
 const pair=z=>fmt(z.lo)+' – '+fmt(z.hi)

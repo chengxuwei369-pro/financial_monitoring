@@ -1,0 +1,22 @@
+<svg viewBox="0 0 250 145" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="top" x1="0" x2=".84" y2=".6"><stop stop-color="#975b15"/><stop offset=".17" stop-color="#ebaf4f"/><stop offset=".4" stop-color="#fff4bb"/><stop offset=".62" stop-color="#f1bc58"/><stop offset=".91" stop-color="#c58121"/><stop offset="1" stop-color="#ffe8a0"/></linearGradient>
+<linearGradient id="front"><stop stop-color="#6a3b0b"/><stop offset=".05" stop-color="#f5bb57"/><stop offset=".18" stop-color="#996017"/><stop offset=".52" stop-color="#653605"/><stop offset=".85" stop-color="#ca8925"/><stop offset=".99" stop-color="#f7d182"/></linearGradient>
+<linearGradient id="side"><stop stop-color="#f9d178"/><stop offset=".04" stop-color="#ad6110"/><stop offset=".19" stop-color="#7c410c"/><stop offset=".51" stop-color="#d18f27"/><stop offset=".75" stop-color="#f1b949"/><stop offset=".93" stop-color="#926017"/><stop offset="1" stop-color="#472202"/></linearGradient>
+<radialGradient id="light"><stop stop-color="#ffd26b" stop-opacity=".55"/><stop offset="1" stop-color="#f7a02b" stop-opacity="0"/></radialGradient>
+<filter id="shadow" x="-40%" y="-40%" width="180%" height="200%"><feDropShadow dx="0" dy="7" stdDeviation="5" flood-opacity=".6"/></filter>
+<g id="bar">
+<path d="m9 36 102-33q4-1 8 1l37 18 8 21-101 40q-3 1-7-1L1 55Z" fill="url(#side)" stroke="#966020"/>
+<path d="M1 55 9 36l48 24 4 23q-2 1-6-1Z" fill="url(#front)"/>
+<path d="M10 34 110 2q5-1 9 1l36 17q5 3 0 5L61 61q-5 2-10-1L10 39q-5-3 0-5" fill="url(#top)" stroke="#ffd981" stroke-width="1.4"/>
+<path d="m17 36 96-31 37 17L56 57Z" stroke="#995b0c" opacity=".42"/>
+<path d="M10 38 52 60q4 2 9 0l93-35" stroke="#fff2c9" stroke-width="1.6"/>
+<path d="m56 62 4 20" stroke="#ffe09a" stroke-width="1.5"/>
+<g transform="matrix(1 -.35 1 .52 33 39)" fill="#834209" opacity=".75" font-family="Arial" text-anchor="middle" font-weight="bold">
+ <text x="38" y="1" font-size="11" letter-spacing="1">FINE GOLD</text>
+ <text x="38" y="13" font-size="10" letter-spacing="1">999.9</text>
+</g></g></defs>
+<ellipse cx="134" cy="83" rx="113" ry="58" fill="url(#light)" opacity=".3"/>
+<g filter="url(#shadow)"><use href="#bar" x="14" y="26"/><use href="#bar" x="75" y="56"/><use href="#bar" x="50" y="9"/></g>
+<path d="M102 56 104 68 119 70 104 71 102 82 101 71 88 70 101 68Z" fill="#ffefc0"/>
+</svg>

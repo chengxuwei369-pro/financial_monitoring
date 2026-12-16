@@ -182,7 +182,9 @@ let lastCheck=Date.now()
 setInterval(()=>{
   if(document.hidden)return
   const t=Date.now()
-  if (navigator.onLine && (t-lastCheck>5000 || t<lastCheck || pulse && t-pulse>7500)) connect()
+  // EdgeOne aggregates several public sources; allow a cold request to finish
+  // before treating the EventSource as disconnected.
+  if (navigator.onLine && (t-lastCheck>5000 || t<lastCheck || pulse && t-pulse>30000)) connect()
   lastCheck=t
   updateAge()
 },250)

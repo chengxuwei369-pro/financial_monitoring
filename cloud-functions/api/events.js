@@ -1,6 +1,7 @@
 import {cloudQuote,cloudCross} from '../../lib/cloud-market.mjs'
 import {fetchNews} from '../../lib/news.mjs'
-import {liquidityLoader} from '../../lib/liquidity.mjs'
+import {liquidityLoader,withHistory} from '../../lib/liquidity.mjs'
+import history from '../../lib/liquidity-history.json' with {type:'json'}
 import {fetchBonds} from '../../lib/yields.mjs'
 import {fetchCross} from '../../lib/cross.mjs'
 import {createJin10} from '../../lib/jin10.mjs'
@@ -36,7 +37,7 @@ async function load(name){
   try {
     const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),20000)})
     const result={...await Promise.race([read(),timeout]),checked:Date.now()}
-    if(!result.errors?.length)cache.set(name,result)
+    if(name==='liquidity'||!result.errors?.length)cache.set(name,result)
     return result
   }catch{return {errors:['数据源访问失败'],checked:Date.now()}}
   finally{clearTimeout(timer)}
@@ -56,7 +57,10 @@ export function onRequestGet({request}){
       }
       controller.enqueue(encoder.encode('retry: 500\n\n'))
       send('init',{source,stream:false,cloud:true,time:Date.now()})
-      const tasks=Object.keys(feeds).map(async name=>send(name,await load(name)))
+      const tasks=Object.keys(feeds).map(async name=>{
+        const result=await load(name)
+        send(name,name==='liquidity'?withHistory(result,history):result)
+      })
       const end=Date.now()+23500
       let last=0
       while(!signal.aborted && Date.now()<end){

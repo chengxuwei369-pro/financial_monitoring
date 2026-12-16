@@ -15,7 +15,10 @@ const quoteSource = createQuoteSource(jin10)
 const source = jin10.enabled ? '金十 MCP' : 'Swissquote'
 
 const safe = async load => {
-  try { return await load() }
+  try {
+    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6500))
+    return await Promise.race([load(), timeout])
+  }
   catch { return {errors: ['数据源访问失败']} }
 }
 

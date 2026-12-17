@@ -1,4 +1,4 @@
-import {$,fmt,clock,title,when,signalColor,zoneColor,tabs} from './ui.js'
+import {periodName,barDate,$,fmt,clock,title,when,signalColor,zoneColor,tabs} from './ui.js'
 import {zoneTitle} from './monitor.js'
 
 const chart=$('chart'), tip=$('tip')
@@ -22,12 +22,12 @@ if($('chartModes'))tabs('chartModes','mode',value=>{
   if(inputs)draw(...inputs)
 })
 
-function makeView(bars,levels,events,live,markers,w,h){
+function makeView(bars,levels,events,live,markers,w,h,period){
   const small=w<480, candles=mode==='candle'
   const width=w-(small?59:69),bottom=h-27
   const count=candles?clamp(Math.floor(width/7),24,130):clamp(Math.floor(width/4),64,220)
   const series=bars.slice(-count)
-  const last=series.length-1, period=series[1][0]-series[0][0]
+  const last=series.length-1
   const zones=[levels.support,levels.resistance].filter(Boolean)
   const values=series.flatMap(b=>candles?[b[2],b[3]]:[b[4]])
   for(const zone of zones)values.push(zone.hi,zone.lo)
@@ -39,12 +39,13 @@ function makeView(bars,levels,events,live,markers,w,h){
   const left=candles?4:2
   const dx=(width-left-(small?10:18))/last
   const x=i=>left+dx*i
-  const index=t=>Math.round((t-series[0][0])/period)
+  const positions=new Map(series.map((row,i)=>[row[0],i]))
+  const index=t=>positions.get(t)??-1
   const visible=markers?events.filter(e=>e.time>=series[0][0]&&e.time<=series[last][0]):[]
   return {w,h,width,bottom,small,candles,bars,series,last,period,markers,x,y,dx,index,visible,zones,min,max}
 }
 
-function axes({width,h,w,bottom,small,x,y,last,series,min,max}){
+function axes({period,width,h,w,bottom,small,x,y,last,series,min,max}){
   const grid=[],labels=[]
   // Round the price scale independently from the observed data, never the prices.
   const raw=(max-min)/clamp(Math.round(bottom/47),3,8)
@@ -60,7 +61,7 @@ function axes({width,h,w,bottom,small,x,y,last,series,min,max}){
   const intervals=Math.min(last,clamp(Math.floor(width/(showDate?105:77)),showDate?1:3,8))
   for(let k=0;k<=intervals;k++){
     const i=Math.round(last*k/intervals)
-    const stamp=showDate?when(series[i][0]).replace('-','/'):clock(series[i][0],16)
+    const stamp=period==='month'||period==='day'?barDate(series[i][0],period):showDate?when(series[i][0]).replace('-','/'):clock(series[i][0],16)
     grid.push(text(x(i),h-5,stamp,muted,
       !k?'start':k===intervals?'end':'middle',small?10.5:11.5))
   }
@@ -147,8 +148,8 @@ function quoteGuide(live){
     rect(width,py-11,w-width,22,5,fill)+text((width+w)/2,py+4,value,color,'middle',small?10.5:11.5,620)
 }
 
-export function draw(bars,levels,events,live,markers){
-  inputs=[bars,levels,events,live,markers]
+export function draw(bars,levels,events,live,markers,period){
+  inputs=[bars,levels,events,live,markers,period]
   const w=chart.clientWidth,h=chart.clientHeight
   if(bars.length<2||w<120||h<72){
     clear()
@@ -164,14 +165,14 @@ export function draw(bars,levels,events,live,markers){
     quoteGuide(live)
     return
   }
-  const next=makeView(bars,levels,events,live,markers,w,h)
+  const next=makeView(bars,levels,events,live,markers,w,h,period)
   const animate=!view||view.period!==next.period||view.candles!==candles
   if(animate)clear()
   view=next
   const {grid,labels}=axes(view)
   view.labels=labels
   const marks=annotations(view)
-  chart.setAttribute('aria-label',`伦敦现货黄金 ${view.period/60000} 分钟${candles?'蜡烛':'收盘折'}线，左右方向键查看历史价格`)
+  chart.setAttribute('aria-label',`伦敦现货黄金 ${periodName(period)} · ${candles?'蜡烛':'收盘折'}线，左右方向键查看历史价格`)
   chart.innerHTML=grid+marks.bands+`<g id="quoteGuide"></g><g id="priceHistory">${seriesPath(view)}</g>`+
     marks.labels+'<g id="cursor"></g>'
   quoteGuide(live)
@@ -191,7 +192,7 @@ function inspect(i){
   const events=visible.filter(e=>e.time===t)
   $('cursor').innerHTML=line(px,4,px,bottom,ink,'3 3',.52)+line(0,py,width,py,ink,'3 3',.52)+
     dot(px,py,8,gold,.22)+dot(px,py,4.6,panel)+dot(px,py,3.4,gold)
-  const detail=`${when(t)} · ${period/60000} 分钟收盘`
+  const detail=`${barDate(t,period)} · ${periodName(period)}收盘`
   tip.innerHTML=`<span>${detail}</span><div>
     <span>开</span><b>${fmt(o)}</b><span>高</span><b>${fmt(h)}</b>
     <span>收</span><b class="${c>o?'up':c<o?'down':''}">${fmt(c)}</b><span>低</span><b>${fmt(l)}</b>

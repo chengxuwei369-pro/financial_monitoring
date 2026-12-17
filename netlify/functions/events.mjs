@@ -8,7 +8,7 @@ import {fetchHistory} from '../../lib/gold.mjs'
 import {fetchFed} from '../../lib/fed.mjs'
 import {fetchTreasury} from '../../lib/treasury.mjs'
 import {fetchDxy} from '../../lib/dxy.mjs'
-import {fetchXauHour} from '../../lib/xau-hour.mjs'
+import {fetchXauHour,fetchXauDay} from '../../lib/xau-hour.mjs'
 
 const jin10 = createJin10()
 const quoteSource = createQuoteSource(jin10)
@@ -26,10 +26,10 @@ function event(name, data) {
 
 export default async () => {
   const started = Date.now()
-  const [quote, history, cross, bonds, news, dxy, xauHour, fed, treasury, liquidity] =
+  const [quote, history, cross, bonds, news, dxy, xauHour, xauDay, fed, treasury, liquidity] =
     await Promise.all([
       safe(() => quoteSource()), safe(fetchHistory), safe(fetchCross), safe(fetchBonds),
-      safe(() => fetchNews(undefined, Date.now(), jin10)), safe(fetchDxy), safe(fetchXauHour),
+      safe(() => fetchNews(undefined, Date.now(), jin10)), safe(fetchDxy), safe(fetchXauHour), safe(fetchXauDay),
       safe(fetchFed), safe(fetchTreasury), safe(fetchLiquidity)
     ])
   const body = [
@@ -37,7 +37,7 @@ export default async () => {
     quote?.price ? event('quote', {...quote, source: quote.source || source, received: Date.now()}) : event('fault', '现货行情源暂时不可用'),
     ...[
       ['history', history], ['cross', cross], ['bonds', bonds], ['news', news],
-      ['dxy', dxy], ['xauHour', xauHour], ['fed', fed], ['treasury', treasury], ['liquidity', liquidity]
+      ['dxy', dxy], ['xauHour', xauHour], ['xauDay', xauDay], ['fed', fed], ['treasury', treasury], ['liquidity', liquidity]
     ].map(([name, data]) => event(name, {...data, checked: data?.checked || Date.now()})),
     event('pulse', Date.now()),
     event('server', {mode: 'netlify-functions', elapsed: Date.now() - started})

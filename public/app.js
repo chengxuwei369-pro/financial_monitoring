@@ -81,7 +81,7 @@ function showTiming() {
     ${link(stream?'https://twelvedata.com/docs/websocket/websocket-getting-started':isWall?'https://wallstreetcn.com/markets':isJin?'https://mcp.jin10.com/app/doc.html':'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD',source+' 行情来源')}
     ${latencyPanel()}
     <h3>走势和参考昨收</h3>
-    <p>折线与蜡烛图均来自${esc(history?.source)} 的 XAU/USD 参考价，每 30 秒读取，仅采用已完成的分钟线。5 和 15 分钟线由完整分钟线汇总。折线连接收盘价，蜡烛图显示开盘、最高、最低和收盘价。金色虚线是独立的盘中报价，不参与指标计算。不同来源可能存在价差。</p>
+    <p>分钟图来自${esc(history?.source)} 的 XAU/USD 参考价，每 30 秒读取，仅采用已完成的分钟线。5 和 15 分钟线由完整分钟线汇总。小时线每 3 分钟读取，日线每 10 分钟读取，月线按自然月汇总同源日线。日线与月线显示源交易日期，仅纳入已结束的周期。折线连接收盘价，蜡烛图显示开盘、最高、最低和收盘价。金色虚线是独立的盘中报价，不参与指标计算。不同来源可能存在价差。</p>
     <p>涨跌为盘中价对该历史源参考昨收的差额。${history?.close?'参考昨收 '+fmt(history.close.value)+'，源报价时间 '+when(history.close.ts)+'。':''}${esc(history?.errors?.join(' · '))}</p>
     ${link(history?.url,(history?.source||'')+' XAU/USD 分钟线')}
     <h3>涨跌颜色</h3>
@@ -91,7 +91,14 @@ function showTiming() {
     <p>行情在页面打开时刷新。流动性数据每天北京时间 07:00 自动检查，浏览时每 15 分钟再检查。锁屏或切到后台可能暂停，返回后等待新报价。页面时间均为北京时间，官方报告日期保留当地口径。</p>`)
 }
 for(const id of ['age','sources','timing'])$(id).onclick=showTiming
-tabs('periods','minutes',value=>{setMinutes(Number(value));prepare(history,now());redraw()})
+let period='5'
+const series={}
+function refreshChart(){
+  const data=period==='60'?series.xauHour:['day','month'].includes(period)?series.xauDay:history
+  prepare(data,now())
+  redraw()
+}
+tabs('periods','minutes',value=>{period=value;setMinutes(value);refreshChart()})
 
 let generation=0,rolling=false
 async function calibrate(g) {
@@ -174,7 +181,7 @@ function connect() {
     })
   })
   listen('liquidity',updateLiquidity)
-  listen('history',data=>{history=data;prepare(data,now());redraw()})
+  listen('history',data=>{history=data;refreshChart()})
   for (const name of ['fed','cross','bonds','treasury','news']) listen(name,data=>{
     updateMarket(name,data,now())
     if(name==='cross'){
@@ -182,7 +189,12 @@ function connect() {
       hourlyQuote('dxy',m&&{...m,ts:Date.parse(m.time)},now())
     }
   })
-  for(const name of ['xauHour','dxy'])listen(name,data=>updateHourly(name,data,now()))
+  for(const name of ['xauHour','xauDay','dxy'])listen(name,data=>{
+    if(name!=='xauDay')updateHourly(name,data,now())
+    if(name==='dxy')return
+    series[name]=data
+    if(period==='60'&&name==='xauHour'||['day','month'].includes(period)&&name==='xauDay')refreshChart()
+  })
   listen('pulse',()=>updateAge())
   listen('fault',reason=>{fault=reason;updateAge(true)})
   client.onerror=()=>{

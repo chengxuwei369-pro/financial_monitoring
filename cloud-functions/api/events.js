@@ -10,7 +10,7 @@ import {fetchHistory} from '../../lib/gold.mjs'
 import {fetchFed} from '../../lib/fed.mjs'
 import {fetchTreasury} from '../../lib/treasury.mjs'
 import {fetchDxy} from '../../lib/dxy.mjs'
-import {fetchXauHour} from '../../lib/xau-hour.mjs'
+import {fetchXauHour,fetchXauDay} from '../../lib/xau-hour.mjs'
 
 const jin10 = createJin10()
 const quoteSource = createQuoteSource(jin10)
@@ -26,7 +26,7 @@ const cache=new Map()
 const feeds={
   history:[fetchHistory,30000],cross:[()=>cloudCross(fetchCross),30000],bonds:[fetchBonds,30000],
   news:[()=>fetchNews(undefined,Date.now(),jin10),60000],dxy:[fetchDxy,180000],
-  xauHour:[fetchXauHour,180000],fed:[fetchFed,180000],treasury:[fetchTreasury,180000],
+  xauDay:[fetchXauDay,600000],xauHour:[fetchXauHour,180000],fed:[fetchFed,180000],treasury:[fetchTreasury,180000],
   liquidity:[fetchLiquidity,900000]
 }
 async function load(name){

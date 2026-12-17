@@ -8,6 +8,8 @@ export const zoneColor=z=>!z?'':(z.side==='support')!==Boolean(z.broken&&!z.reco
 const stamp = t=>new Date(+t + 28800000).toISOString()
 export const clock = (t, end=19)=> t ? stamp(t).slice(11,end) : '—'
 export const when = t=> t ? stamp(t).slice(5,16).replace('T',' ') : '—'
+export const periodName=p=>p==='month'?'月线':p==='day'?'日线':p==='60'?'1 小时线':p+' 分钟线'
+export const barDate=(t,p)=>p==='month'?stamp(t).slice(0,7):p==='day'?stamp(t).slice(0,10):when(t)
 export const ago = ms => ms< -1000?'时钟异常':ms<60000?Math.max(0,ms/1000).toFixed(1)+' 秒':ms<3600000?Math.floor(ms/60000)+' 分钟':Math.floor(ms/3600000)+' 小时'
 export const title = {golden:'金叉',death:'死叉',bearish:'顶背离',bullish:'底背离',overbought:'超买',oversold:'超卖'}
 const paths={

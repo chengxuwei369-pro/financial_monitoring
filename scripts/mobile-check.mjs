@@ -66,6 +66,16 @@ try {
     ].filter(el=>el.clientWidth && el.scrollWidth>el.clientWidth+1).map(el=>el.tagName+' '+el.className))
     assert.deepEqual(overflow,[],'页面宽度 '+width+' 溢出 '+overflow.join(', '))
   }
+  for(const [value,name] of [['60','1 小时线'],['day','日线'],['month','月线']]){
+    await tap('[data-minutes="'+value+'"]')
+    await page.waitForSelector('#priceHistory')
+    assert.ok((await read('#reviewTime')).startsWith(name))
+    await tap('[data-mode=candle]')
+    await page.focus('#chart')
+    await page.keyboard.press('End')
+    assert.ok((await read('#tip')).includes(name+'收盘'))
+    await tap('[data-mode=line]')
+  }
   for (const minutes of [1,15,5]) {
     await tap('[data-minutes="'+minutes+'"]')
     assert.match(await read('#reviewTime'),new RegExp('^'+minutes+' 分钟线'))

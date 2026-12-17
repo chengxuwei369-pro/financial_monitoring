@@ -52,3 +52,18 @@ test('The previous close comes from the spot snapshot and fails independently of
   assert.deepEqual(wrong.points, result.points)
   assert.equal(wrong.errors.length, 1)
 })
+
+test('日线排除当前交易日，月线跨年按自然月汇总，首尾残月不入图',async()=>{
+  const {calendarBars}=await import('../lib/xau-hour.mjs')
+  const candle=(date,o,h,l,c)=>[o,c,h,l,Date.parse(date)/1000]
+  const rows=[
+    candle('2024-12-31',2,3,1,2),candle('2025-01-02',3,5,2,4),
+    candle('2025-01-31',4,6,3,5),candle('2025-02-03',5,7,4,6),
+    candle('2025-02-04',6,100,1,7),candle('2025-03-03',7,8,6,8)
+  ]
+  const d=calendarBars(payload(rows),Date.parse('2025-02-04T10:00Z'))
+  assert.deepEqual(d.points.at(-1),[Date.parse('2025-02-03'),5,7,4,6])
+  assert.deepEqual(d.months,[[Date.parse('2025-01-02'),3,6,2,5]])
+  assert.equal(d.active,Date.parse('2025-02-04'))
+  assert.equal(calendarBars(payload(rows.slice(0,3))).months.length,0)
+})

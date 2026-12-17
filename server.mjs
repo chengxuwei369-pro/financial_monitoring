@@ -39,6 +39,7 @@ const schedules = [
   ['bonds', fetchBonds, marketInterval],
   ['news', () => fetchNews(undefined,Date.now(),jin10), 60000],
   ['dxy', async ()=>(await import('./lib/dxy.mjs')).fetchDxy(), 180000],
+  ['xauDay', async ()=>(await import('./lib/xau-hour.mjs')).fetchXauDay(), 600000],
   ['xauHour', async ()=>(await import('./lib/xau-hour.mjs')).fetchXauHour(), 180000],
   ['fed', fetchFed, 180000],
   ['treasury', fetchTreasury, 180000],
@@ -49,7 +50,7 @@ let controller, lastQuote, idleTimer
 function send(client, type, data) {
   // Close slow connections instead of queueing old prices.
   if (!client.write('event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n')) {
-    if (client.writableLength > 256 * 1024) client.destroy()
+    if (client.writableLength > 512 * 1024) client.destroy()
   }
 }
 function push(type, data) {
@@ -72,7 +73,7 @@ async function refresh(name, load, interval) {
   catch { result = {errors:['数据源访问失败']} }
   const value = {...result, started, checked: Date.now()}
   if (cache?.points && !value.points?.length) {
-    for (const key of ['points','source','url','note']) value[key] = cache[key]
+    for (const key of ['points','source','url','note','bars','months','active']) value[key] = cache[key]
     if (name === 'history') value.close=cache.close
     value.cached = true
   }

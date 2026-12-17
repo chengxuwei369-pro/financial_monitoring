@@ -421,3 +421,14 @@ dd{text-align:right;margin:0;color:var(--type)}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}
 }
+
+/* Keep all six periods directly tappable on a phone. */
+#periods button{white-space:nowrap}
+@media(max-width:1240px){#spanTime{display:none}}
+@media(max-width:760px),(min-width:981px) and (max-width:1110px){
+ #openHour{display:none}
+ #periods{width:100%;gap:2px}
+ #periods button{flex:1;padding-inline:2px;min-height:36px}
+}
+@media(max-width:420px){#periods button{font-size:12px}}
+@media(max-width:360px){#periods button{font-size:11px;padding-inline:0}}

@@ -11,6 +11,14 @@ export const when = t=> t ? stamp(t).slice(5,16).replace('T',' ') : '—'
 export const ago = ms => ms< -1000?'时钟异常':ms<60000?Math.max(0,ms/1000).toFixed(1)+' 秒':ms<3600000?Math.floor(ms/60000)+' 分钟':Math.floor(ms/3600000)+' 小时'
 export const title = {golden:'金叉',death:'死叉',bearish:'顶背离',bullish:'底背离',overbought:'超买',oversold:'超卖'}
 const paths={
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
+ pause:'M8.5 5v14m7-14v14',
+ play:'M7 4v16l12-8z',
+ line:'M2 17l6-7 5 4 9-10M2 21h20',
+ candles:'M7 2v4m0 10v5m-3-5h6V6H4zM17 2v7m0 8v5m-3-5h6V9h-6z',
+ signals:'M3 6h5m4 0h9M3 18h10m4 0h4M10 4a2 2 0 1 0 0 4 2 2 0 1 0 0-4ZM15 16a2 2 0 1 0 0 4 2 2 0 1 0 0-4Z',
+ ingot:'M9 4h6l2 6H7l2-6ZM4 13h6l2 6H2l2-6Zm10 0h6l2 6H12l2-6Z',
+ arrow:'M4 12h15m-6-6 6 6-6 6',
  sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
  moon:'M20.8 14A9.2 9.2 0 0 1 10 3.2 9.1 9.1 0 1 0 20.8 14Z',
  water:'M2 6q2.5-3 5 0t5 0 5 0 5 0M2 12q2.5-3 5 0t5 0 5 0 5 0M2 18q2.5-3 5 0t5 0 5 0 5 0',

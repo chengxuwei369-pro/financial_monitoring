@@ -1,10 +1,11 @@
 import {$,fmt,color,signalColor,zoneColor,clock,when,title,esc,showSheet,icon} from './ui.js'
 import {barsFor,zones,levelState,zoneTitle,historyIsCurrent} from './monitor.js'
 import {analyze} from './technical.js'
+import {openHourly} from './hourly.js'
 import {draw} from './chart.js'
 
 let minutes=5,bars=[],levels={},analysis={},markers=true
-let last, live, delayed, failed, loaded, origin="现货数据", latestMinute
+let last, live, quotedAt, delayed, failed, loaded, origin="现货数据", latestMinute
 const sides=['support','resistance']
 const hm=t=>clock(t,16)
 const pair=z=>fmt(z.lo)+' – '+fmt(z.hi)
@@ -59,9 +60,9 @@ function summary() {
   const cross=lastEvent('golden','death'),div=lastEvent('bearish','bullish')
   const r=analysis.rsi
   const state=r==null?'强弱待确认':r>=70?'涨得较快 · 超买':r<=30?'跌得较快 · 超卖':'未超买或超卖'
-  const labels=[cross?hm(cross.time)+' '+title[cross.type]:analysis.signal==null?'交叉待确认':'暂无交叉',state,
+  const labels=[recent(cross)?hm(cross.time)+' '+title[cross.type]:analysis.signal==null?'交叉待确认':'近 3 根无交叉',state,
     recent(div)?hm(div.time)+' '+title[div.type]:bars.length<23?'背离待确认':'近 3 根无背离']
-  const tones=delayed?[]:[signalColor(cross?.type),'',recent(div)?signalColor(div.type):'']
+  const tones=delayed?[]:[recent(cross)?signalColor(cross.type):'','',recent(div)?signalColor(div.type):'']
   return `<h3>${delayed?'上次收盘 · ':''}${headline}</h3>
     <p>${delayed?'数据延迟或休市。':''}${body}</p>
     <div class="meta">${labels.map((s,i)=>`<span class="tag ${tones[i]||''}">${s}</span>`).join('')}</div>`
@@ -85,8 +86,9 @@ function levelCard(side) {
     <span class="row">${badge}<span class="caption">${distanceLabel}</span></span>
     <strong>${z.lo.toFixed(2)}–${z.hi.toFixed(2)}</strong><p>${test}</p>`
 }
-export function renderTechnical(price,time) {
+export function renderTechnical(price,time,stamp) {
   live=price
+  quotedAt=stamp
   delayed=failed || !historyIsCurrent(latestMinute,last?.[0],minutes,time)
   if (delayed) live=null
   $('chartMsg').hidden=bars.length>=2
@@ -125,7 +127,7 @@ function levelExplanation(side) {
 function openSignals(side) {
   if(!last) return showSheet('技术观察','<p>没有足够的已收盘数据，稍后再试。</p>')
   const {ema20,ema50,rsi,macd,signal,events,error}=analysis
-  const summary=`<p>${esc(origin)} XAU/USD · ${minutes} 分钟周期<br>截至 ${when(last[0])}，共 ${bars.length} 根连续收盘。1 分钟线更新至 ${when(latestMinute)}。${delayed?'数据延迟或休市，以下均为历史记录。':''}</p>`
+  const summary=`<p>打开时的快照 · ${live!=null?'盘中报价 '+fmt(live)+' 美元（'+clock(quotedAt)+'）':'暂无盘中比较'}<br>此处不随报价刷新，返回看板查看最新距离。</p><p>${esc(origin)} XAU/USD · ${minutes} 分钟周期<br>截至 ${when(last[0])}，共 ${bars.length} 根连续收盘。1 分钟线更新至 ${when(latestMinute)}。${delayed?'数据延迟或休市，以下均为历史记录。':''}</p>`
   const explain=`<h3>怎样判断区间</h3><p>支撑是价格曾止跌的地方，阻力是曾遇阻的地方。用最近 80 根里的局部低点或高点，等右侧两根收完再确认。相邻高低点较近时，两个区域可能重叠。</p>
     <p>近 14 根的常见波幅（ATR）为 ${fmt(levels.atr)} 美元。离区间不超过半个波幅算接近。盘中越界只作观察。只有收盘越过外沿才确认，原区间至少保留之后 12 根，直至新拐点替换或观察期结束。收盘跨回整个区间才算站回或回落。</p>`
   if (side) return showSheet(names[side]+'区间',summary+levelExplanation(side)+explain)
@@ -151,15 +153,27 @@ function openSignals(side) {
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b)openSignals(b.dataset.side)}
 $('signals').onclick=()=>openSignals()
 $('toggle').onclick=toggleMarkers
-$('openHour').addEventListener('click',()=>{
-  $('expand').innerHTML='<i>'+icon('expand')+'</i>'
-  $('expand').setAttribute('aria-label','放大图表')
-})
-function expand() {
+$('openHour').onclick=()=>{
+  if(document.body.classList.contains('full'))expand(false)
+  openHourly('xauHour')
+  $('hourTabs').querySelector('.selected').focus({preventScroll:true})
+}
+function expand(animate=true) {
+  const panel=document.querySelector('.hero')
+  const before=panel.getBoundingClientRect()
   const full=document.body.classList.toggle('full')
+  for(const area of document.querySelectorAll('header,#gold,.content>:not(.overview),.overview>:not(.hero)'))area.inert=full
+  $('expand').setAttribute('aria-expanded',String(full))
+  for(const animation of panel.getAnimations())animation.cancel()
+  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const after=panel.getBoundingClientRect()
+    const from=`translate(${before.x-after.x}px,${before.y-after.y}px) scale(${before.width/after.width},${before.height/after.height})`
+    panel.animate([{transform:from,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],
+      {duration:345,easing:'cubic-bezier(.2,.8,.2,1)'})
+  }
   $('expand').innerHTML='<i>'+icon(full?'shrink':'expand')+'</i>'
   $('expand').setAttribute('aria-label',full?'退出放大':'放大图表')
 }
-$('expand').onclick=expand
+$('expand').onclick=()=>expand()
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').open&&document.body.classList.contains('full'))expand()})
 

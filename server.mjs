@@ -170,7 +170,7 @@ setInterval(() => {
   for (const args of schedules) refresh(...args)
 }, 2000).unref()
 
-const mime = {html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'}
+const mime = {html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webp:'image/webp'}
 const server = http.createServer(async (req,res) => {
   res.setHeader('Cache-Control','no-store')
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -185,10 +185,10 @@ const server = http.createServer(async (req,res) => {
   if (path === '/api/events') return connect(res)
   if (path === '/api/time') return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(Date.now()))
   const file = path === '/' ? 'index.html' : path.slice(1)
-  if (/^[a-z-]+\.(html|css|js|svg)$/.test(file)) {
+  if (/^[a-z-]+\.(html|css|js|svg|webp)$/.test(file)) {
     try {
       const body = await readFile(new URL('public/' + file, import.meta.url))
-      res.writeHead(200, {'Content-Type': mime[file.split('.')[1]] + '; charset=utf-8'}).end(body)
+      res.writeHead(200, {'Content-Type': mime[file.split('.')[1]] + (file.endsWith('.webp')?'':'; charset=utf-8')}).end(body)
       return
     } catch {}
   }

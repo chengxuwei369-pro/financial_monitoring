@@ -2,7 +2,7 @@ import {$,color,esc,ago,fmt,clock,when,link,showSheet,tabs} from './ui.js'
 import {hourlyAverages,hourlyCurrent,hourlyState,periods} from './averages.js'
 const colors=['var(--type)','var(--chart-gold)','var(--aqua)','var(--purple)']
 const feeds={}, prices={}
-let selected='xauHour',now=0,view,timer
+let selected='xauHour',now=0,view,timer,cursor
 const svg=$('hourSvg'),tip=$('hourTip')
 const digits=()=>selected==='dxy'?3:2
 const number=n=>fmt(n,digits())
@@ -15,7 +15,7 @@ function plot() {
   const rows=feeds[selected]?.rows||[]
   const shown=rows.slice(width<480?-80:-144)
   view=null
-  tip.hidden=true
+  clear()
   svg.replaceChildren()
   if(shown.length<2)return
   const all=shown.flatMap(r=>r.slice(1).filter(Number.isFinite))
@@ -49,24 +49,35 @@ function plot() {
   svg.innerHTML=paths.join('')+'<g id="hourCursor"></g>'
 }
 
+// Leave the text selection and accessibility tree alone for unchanged values.
+const previous=new Map()
+function write(id,html){
+  if(previous.get(id)===html)return
+  $(id).innerHTML=html
+  previous.set(id,html)
+}
 function quoteLine() {
   const q=prices[selected]
   const fresh=q&&!q.cached&&now-q.ts<= (selected==='dxy'?120000:5000) && now-q.ts>=-1000
   const amount=fresh?number(q.value):'—'
   const label=q?(fresh?(selected==='dxy'?esc(q.source)+' · ':'')+clock(q.ts):'报价延迟'):'等待报价'
-  $('hourPrice').innerHTML=`<span class="symbol">${name()}</span><strong class="${fresh?color(q.change):''}">${amount}</strong> <small>${label}</small>`
+  write('hourPrice',`<span class="symbol">${name()}</span><strong class="${fresh?color(q.change):''}">${amount}</strong> <small>${label}</small>`)
   const data=feeds[selected]
-  if(!data)return
+  if(!data){
+    write('hourSummary','')
+    write('hourLegend','')
+    return
+  }
   const {rows}=data,last=rows.at(-1)
   const expired=!!data.cached || !hourlyCurrent(rows,now)
-  $('hourSummary').innerHTML=`<p>${hourlyState(rows,now,expired)}</p>
-    <small class="${expired?'late':''}">${last?when(last[0])+' 收盘 · '+number(last[1]):'等待完整小时线'}</small>`
-  $('hourLegend').innerHTML=periods.map((n,i)=>{
+  write('hourSummary',`<p>${hourlyState(rows,now,expired)}</p>
+    <small class="${expired?'late':''}">${last?when(last[0])+' 收盘 · '+number(last[1]):'等待完整小时线'}</small>`)
+  write('hourLegend',periods.map((n,i)=>{
     const avg=last?.[i+2]
     const diff=q?.value-avg
     const where=expired||!fresh||avg==null?'':Math.abs(diff)<0.5*10**(-digits())?'相近':diff>0?'现价在上':'现价在下'
     return `<div><span style="color:${colors[i+1]}">━ EMA${n}</span><strong>${number(avg)}</strong><small>${where}</small></div>`
-  }).join('')
+  }).join(''))
 }
 function render() {
   const data=feeds[selected]
@@ -74,8 +85,6 @@ function render() {
   const loading=$('hourLoading')
   loading.hidden=ready
   loading.textContent=data?'缺少完整小时数据，稍后自动重试':'正在读取 '+name()+' 小时线…'
-  $('hourSummary').textContent=''
-  $('hourLegend').textContent=''
   $('hourFoot').innerHTML=data?
     `<span>${esc(data.source||'数据源暂不可用')} · ${data.rows.length} 根</span><button id="hourInfo">时间与算法 ›</button>${data.errors?.length?'<p class="warning">'+esc(data.errors.join(' · '))+'</p>':''}`:''
   quoteLine()
@@ -94,11 +103,9 @@ export function hourlyQuote(k,q,time){
 }
 export function openHourly(k){
   $('hourTabs').querySelector('[data-value="'+k+'"]').click()
-  document.body.classList.remove('full')
   $('hourly').scrollIntoView({block:'start',behavior:'instant'})
 }
 tabs('hourTabs','value',value=>{selected=value;render()})
-$('openHour').onclick=()=>openHourly('xauHour')
 $('hourFoot').onclick=e=>{
   if(!e.target.closest('#hourInfo'))return
   const data=feeds[selected]
@@ -109,21 +116,44 @@ $('hourFoot').onclick=e=>{
     <p>每条线先取完整窗口的简单平均，之后以 2 ÷（周期 + 1）加权更新。用全部 ${data.rows.length} 根收盘值计算，仅展示最近一段。横轴按交易小时排列，休市时段不补点。三线最大间距小于收盘的 0.1% 时显示为靠近。</p>
     <p>本图的趋势描述仅使用已收盘的小时数据。上方最新价来自${selected==='dxy'?esc(prices.dxy?.source||'关联市场'):'顶部现货源'}，与历史源可能有价差。报价或小时线已过期时暂停相对位置比较。</p>`)
 }
-function clear(){tip.hidden=true;$('hourCursor')?.replaceChildren()}
-svg.onpointerdown=svg.onpointermove=e=>{
-  if(!view)return
+function clear(){
+  clearTimeout(timer)
+  cursor=null
+  tip.hidden=true
+  $('hourCursor')?.replaceChildren()
+}
+function inspect(index){
+  clearTimeout(timer)
   const {x,y,shown,end,base}=view
-  const px=e.clientX-svg.getBoundingClientRect().left
-  const i=Math.min(shown.length-1,Math.max(0,Math.round((px-2)/(x(1)-2))))
+  const i=cursor=Math.min(shown.length-1,Math.max(0,index))
+  const px=x(i)
   const [time,...values]=shown[i]
   $('hourCursor').innerHTML=`<path d="M${x(i)} 0V${base}" stroke="var(--sub)" stroke-dasharray="3 3"/>`+values.map((v,j)=>v==null?'':`<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${colors[j]}"/>`).join('')
   tip.hidden=false
   tip.style.left=px>end/2?'0':'auto'
   tip.style.right=px>end/2?'auto':'0'
   tip.innerHTML=when(time)+values.map((v,j)=>`<br><span style="color:${colors[j]}">${lineName(j)}　${number(v)}</span>`).join('')
-  clearTimeout(timer)
-  timer=setTimeout(clear,3500)
 }
+svg.setAttribute('tabindex','0')
+svg.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight Home End Escape')
+tip.setAttribute('role','status')
+svg.onkeydown=e=>{
+  if(!view)return
+  if(e.key==='Escape')return clear()
+  const end=view.shown.length-1
+  const i=cursor??end
+  const next={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:end}[e.key]
+  if(next==null)return
+  e.preventDefault()
+  inspect(next)
+}
+svg.onpointerdown=svg.onpointermove=e=>{
+  if(!view||!e.isPrimary)return
+  const px=e.clientX-svg.getBoundingClientRect().left
+  inspect(Math.round((px-2)/(view.x(1)-2)))
+  if(e.pointerType!=='mouse')timer=setTimeout(clear,3500)
+}
+svg.onblur=clear
 svg.onpointerleave=e=>{if(e.pointerType==='mouse')clear()}
 svg.onpointercancel=clear
 new ResizeObserver(plot).observe($('hourPlot'))

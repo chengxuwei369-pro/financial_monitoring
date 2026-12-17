@@ -1,7 +1,7 @@
 import {fundingBrief} from './funding.js'
-import {$,color,fmt,sign,link,when,showSheet} from './ui.js'
+import {$,color,fmt,sign,link,when,showSheet,icon} from './ui.js'
 
-const blue='var(--blue)', gold='var(--gold)', red='var(--up)', green='var(--down)'
+const blue='var(--blue, #74bafa)', gold='var(--gold)', red='var(--up)', green='var(--down)'
 const rates=[['EFFR',blue],['SOFR',gold],['IORB',red],['ON RRP',green]]
 const specs={
   corridor:{title:'利率走廊',unit:'%',digits:2,period:'半年',
@@ -29,7 +29,7 @@ const specs={
 const day=86400000
 const number=(k,n)=>k==='spread'?sign(n,0):fmt(n,specs[k].digits)
 const plots=new Map()
-let feed
+let feed,focusRate=0
 function observation(k,a) {
   const last=a.points.at(-1), [date,v]=last
   if(k==='corridor'){
@@ -69,8 +69,19 @@ $('liqInfo').onclick=()=>showSheet('美元流动性',`<h3>先看资金成本，�
 
 function render(k) {
   const s=specs[k],a=feed?.charts?.[k],el=$(k)
-  const head=`<div class="section-title"><h2>${s.title}</h2><button class="method">${k==='srf'?'纽约联储':'FRED'} · ${k==='reserves'?'周度':'日度'} ›</button></div><p class="liq-sub">${s.subtitle}</p>`
-  el.onclick=e=>{if(e.target.closest('.method,.liq-date'))details(k)}
+  const head=`<div class="section-title"><h2>${s.title}</h2><button class="method">${k==='srf'?'纽约联储':'FRED'} · ${k==='reserves'?'周度':'日度'}<i>${icon('right')}</i></button></div><p class="liq-sub">${s.subtitle}</p>`
+  el.onclick=e=>{
+    if(e.target.closest('.method,.liq-date'))return details(k)
+    const button=e.target.closest('[data-rate]')
+    if(!button)return
+    const field=Number(button.dataset.rate)
+    focusRate=field===focusRate?0:field
+    for(const b of el.querySelectorAll('[data-rate]')){
+      b.setAttribute('aria-pressed',String(Number(b.dataset.rate)===focusRate))
+    }
+    el.querySelector('.rate-help').textContent=rateHint()
+    draw(k)
+  }
   plots.delete(k)
   if(!a){
     el.innerHTML=head+'<p class="explain liq-empty">'+(feed?'数据暂时不足，稍后自动重试。':'正在读取官方数据…')+'</p>'
@@ -81,38 +92,42 @@ function render(k) {
   const rate=corr||k==='spread'
   const valueDiff=diff==null?null:rate?Math.round(diff*(corr?100:1)):+diff.toFixed(s.digits)
   const delta=valueDiff==null?(a.partial?'当日小计':''):(k==='reserves'?'较上周 ':'较上期 ')+sign(valueDiff,rate?0:s.digits)+(rate?' bp':' '+s.unit)
-  const legend=corr?`<div class="liq-rates">${rates.map(([id,c],i)=>`<div><span style="color:${c}">━ ${id}</span><b>${fmt(last[1+i])}%</b></div>`).join('')}</div>`:''
+  const legend=corr?`<div class="liq-rates" role="group" aria-label="突出显示一条利率曲线">${rates.map(([id,c],i)=>`<button data-rate="${i+1}" style="--trace:${c}" aria-pressed="${i+1===focusRate}"><span>${id}</span><b>${fmt(last[1+i])}%</b></button>`).join('')}</div><p class="rate-help" aria-live="polite">${rateHint()}</p>`:''
   const pct=a.percentile
   const rank=pct==null?'暂不计算分位':`<span>${corr?'EFFR · ':''}${a.from.slice(0,4)} 年以来分位</span><i style="--pct:${pct}%"></i><b>${pct}%</b>`
   const checked=new Date(a.checked+28800000).toISOString().slice(0,16).replace('T',' ')
   const note=corr?' · 目标区间 '+fmt(last[5])+'%–'+fmt(last[6])+'%':k==='reserves'?' · 周度均值':k==='srf'?' · 已公布 '+a.sessions+' 场':''
-  el.innerHTML=head+`<div class="liq-price">${corr?'<span class="symbol">EFFR</span>':''}<strong>${number(k,v)}</strong><small>${s.unit}</small><span class="caption ${a.cached||a.stale?'':color(valueDiff)}">${delta}</span></div>
+  el.innerHTML=head+`<div class="liq-numbers"><div class="liq-price">${corr?'<span class="symbol">EFFR</span>':''}<strong>${number(k,v)}</strong><small>${s.unit}</small><span class="caption ${a.cached||a.stale?'':color(valueDiff)}">${delta}</span></div>
     ${a.stale||a.cached?'<p class="warning">'+(a.cached?'读取失败':'数据可能延迟')+'，仅展示历史</p>':''}
     <p class="liq-read">${observation(k,a)}</p>
-    ${legend}
-    <div class="liq-window">近 ${s.period}${note}</div>
+    ${legend}</div>
+    <div class="liq-graph"><div class="liq-window">近${s.period}${note}</div>
     <div class="liq-rank">${rank}</div>
-    <div class="liq-plot"><svg role="img" aria-label="${s.title}近${s.period}走势"></svg><div class="liq-tip" hidden></div></div>
+    <div class="liq-plot"><svg tabindex="0" role="img" aria-label="${s.title}近${s.period}走势，左右方向键查阅历史报价" aria-describedby="${k}-value"></svg><div id="${k}-value" class="liq-tip" aria-live="polite" hidden></div></div></div>
     <p class="liq-plain">${s.plain}</p>
     <button class="liq-date"><span>${last[0]} · ${k==='reserves'?'周均':'美东'}</span><span>${checked.slice(5)} 检查</span></button>`
   plots.set(k,points)
   draw(k)
 }
 
+function rateHint(){
+  return focusRate?'已突出 '+rates[focusRate-1][0]+'，再次点按还原':'点按上方利率，突出显示对应曲线'
+}
+
 function draw(k) {
   const pts=plots.get(k)
   if(!pts)return
-  const svg=$(k).querySelector('svg'),tip=svg.nextElementSibling
+  const svg=$(k).querySelector('.liq-plot svg'),tip=svg.nextElementSibling
   const w=svg.clientWidth,h=svg.clientHeight
   if(w<100)return
   const corr=k==='corridor',s=specs[k],refs=s.refs||[]
   const values=pts.flatMap(r=>r.slice(1)).concat(refs.map(r=>r[0]))
   const max=Math.max(...values),min=Math.min(...values)
   const scale=Math.max(1,Math.min(1.22,w/300))
-  const step=[0.05,.1,.2,.25,.5,1,2,5,10,20,25,50,100,150,200,250,500,1000,2000,5000].find(n=>(max-min)/n<=(corr?9:7))||10000
+  const step=[0.05,.1,.2,.25,.5,1,2,5,10,20,25,50,100,150,200,250,500,1000,2000,5000].find(n=>(max-min)/n<=(corr?6:5))||10000
   const low=['rrp','srf'].includes(k)?0:Math.floor((min+1e-7)/step)*step
   const high=Math.ceil((max+step*.06)/step)*step
-  const right=w-11*scale,bottom=h-20*scale,left=41*scale,top=8*scale
+  const right=w-7*scale,bottom=h-24*scale,left=36*scale,top=8*scale
   const x=i=>left+(right-left)*i/Math.max(1,pts.length-1)
   const y=v=>top+(high-v)*(bottom-top)/(high-low)
   const xy=(i,v)=>x(i).toFixed(1)+' '+y(v).toFixed(1)
@@ -120,12 +135,12 @@ function draw(k) {
   let html='',labels=''
   for(let i=0;i<=Math.round((high-low)/step);i++){
     const v=+(low+step*i).toFixed(2)
-    html+=`<path stroke="var(--line)" d="M${left} ${y(v)}H${right}"/>`+text(left-7*scale,y(v)+3*scale,v)
+    html+=`<path stroke="var(--line)" d="M${left} ${y(v)}H${right}" stroke-dasharray="3 4"/>`+text(left-7*scale,y(v)+3*scale,v)
   }
-  const marks=Math.min(pts.length-1,5,Math.floor((right-left-12*scale)/(52*scale)))
+  const marks=Math.max(0,Math.min(pts.length-1,5,Math.floor((right-left)/(62*scale))-1))
   for(let i=0;i<=marks;i++){
-    const j=Math.round((pts.length-1)*i/Math.max(1,marks)*(1-12*scale/(right-left)))
-    html+=text(x(j),h-4*scale,pts[j][0].slice(2),'middle')
+    const j=Math.round((pts.length-1)*i/Math.max(1,marks))
+    html+=text(x(j),h-4*scale,pts[j][0].slice(2),i===0?'start':i===marks?'end':'middle')
   }
   const line=(field,step=false)=>pts.map((r,i)=>i===0?'M'+xy(i,r[field]):step?'H'+x(i).toFixed(1)+'V'+y(r[field]).toFixed(1):'L'+xy(i,r[field])).join('')
   if(corr){
@@ -136,9 +151,16 @@ function draw(k) {
   }else if(k==='spread'){
     html+=`<rect x="${left}" y="${top}" width="${right-left}" height="${y(0)-top}" fill="#aa26301b"/>`
     labels+=text(left+5*scale,top+11*scale,'正利差区 (>0)','start','var(--sub)',true)
-  }else html+=`<path d="${line(1)}L${right} ${bottom}H${left}Z" fill="#1598f10c"/>`
-  for(const i of corr?[1,2,3,4]:[1]){
-    html+=`<path d="${line(i,i>2)}" fill="none" stroke="${rates[i-1][1]}" stroke-width="${1.34*scale}" stroke-linejoin="round"/>`
+  }else html+=`<defs><linearGradient id="${k}-fill" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="${blue}" stop-opacity=".18"/><stop offset="1" stop-color="${blue}" stop-opacity=".01"/>
+    </linearGradient></defs><path d="${line(1)}L${right} ${bottom}H${left}Z" fill="url(#${k}-fill)"/>`
+  const fields=corr?[1,2,3,4]:[1]
+  if(corr&&focusRate)fields.push(...fields.splice(fields.indexOf(focusRate),1))
+  for(const i of fields){
+    const muted=corr&&focusRate&&i!==focusRate
+    const stroke=rates[i-1][1],width=(corr&&focusRate===i?2:1.4)*scale
+    html+=`<g opacity="${muted?.18:1}"><path d="${line(i,i>2)}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>
+      <circle cx="${x(pts.length-1)}" cy="${y(pts.at(-1)[i])}" r="3" fill="${stroke}" stroke="var(--panel)" stroke-width="1"/></g>`
   }
   for(const [v,c,label] of refs){
     html+=`<path d="M${left} ${y(v)}H${right}" stroke="${c}" stroke-dasharray="${5*scale} ${3*scale}" stroke-width="${1.15*scale}"/>`
@@ -147,20 +169,32 @@ function draw(k) {
   svg.innerHTML=html+labels+'<g></g>'
   tip.hidden=true
   const cursor=svg.lastElementChild
-  let timer
+  let timer,index
   const clear=()=>{if(cursor.isConnected){tip.hidden=true;cursor.replaceChildren()}}
-  svg.onpointermove=svg.onpointerdown=e=>{
-    const px=e.clientX-svg.getBoundingClientRect().left
-    const i=Math.max(0,Math.min(pts.length-1,Math.round((pts.length-1)*(px-left)/(right-left))))
+  function inspect(i,touch=false){
+    index=i
+    const px=x(i),field=corr&&focusRate||1
     const [date,v,...rest]=pts[i]
-    cursor.innerHTML=`<path d="M${x(i)} 8V${bottom}" stroke="var(--sub)"/><circle cx="${x(i)}" cy="${y(v)}" r="3" fill="white"/>`
+    cursor.innerHTML=`<path d="M${px} 8V${bottom}" stroke="var(--sub)" stroke-dasharray="3 3"/><circle cx="${px}" cy="${y(pts[i][field])}" r="4" stroke="var(--panel)" stroke-width="1.5" fill="${rates[field-1][1]}"/>`
     tip.innerHTML=date+(corr?rates.map(([name,c],j)=>`<br><span style="color:${c}">${name}　${fmt(pts[i][j+1])}%</span>`).join('')+'<br>目标 '+fmt(rest[3])+'–'+fmt(rest[4])+'%':'<br>'+number(k,v)+' '+s.unit)
     tip.style.left=px>w/2?'0':'auto'
     tip.style.right=px>w/2?'auto':'0'
     tip.hidden=false
     clearTimeout(timer)
-    timer=setTimeout(clear,3500)
+    if(touch)timer=setTimeout(clear,3500)
   }
+  svg.onpointermove=svg.onpointerdown=e=>{
+    const px=e.clientX-svg.getBoundingClientRect().left
+    inspect(Math.max(0,Math.min(pts.length-1,Math.round((pts.length-1)*(px-left)/(right-left)))),e.pointerType!=='mouse')
+  }
+  svg.onkeydown=e=>{
+    if(e.key==='Escape')return clear()
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return
+    e.preventDefault()
+    const last=pts.length-1,step=e.key==='ArrowLeft'?-1:1
+    inspect(e.key==='Home'?0:e.key==='End'?last:Math.max(0,Math.min(last,(index??last)+step)))
+  }
+  svg.onblur=clear
   svg.onpointercancel=clear
   svg.onpointerleave=e=>{if(e.pointerType==='mouse')clear()}
 }
@@ -176,7 +210,7 @@ function renderBrief(){
   const open=el.querySelector('details')?.open
   el.innerHTML=`<h3>${brief.headline}</h3>
     <p>${brief.lines[0]}</p>
-    ${stamp?`<details ${open?'open':''}><summary>为什么这样判断？接下来留意什么？</summary>
+    ${stamp?`<details ${open?'open':''}><summary>为什么这样判断？接下来留意什么？<i>${icon('right')}</i></summary>
     ${brief.lines.slice(1).map(line=>'<p>'+line+'</p>').join('')}</details>
     <div class="liq-sub">${stamp}${extra?'<br>'+extra:''}</div>`:''}`
 }

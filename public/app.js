@@ -4,6 +4,7 @@ import {$,esc,fmt,sign,color,clock,when,ago,icon,tabs,link,showSheet} from './ui
 import {setMinutes,prepare,renderTechnical} from './reading.js'
 import {updateMarket,refreshTime} from './markets.js'
 import {ageStatus} from './monitor.js'
+import './motion.js'
 import {Latency} from './latency.js'
 
 document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon))
@@ -27,21 +28,26 @@ function redraw() {
   const ref=history?.close
   const compare=fresh && ref && !history.cached && Math.abs(quote.ts-ref.ts)<3600000 && !history.errors?.some(e=>e.includes('昨收'))
   const change=compare ? quote.price-ref.value:null
-  $('price').className=$('change').className=compare?color(change):''
-  $('change').textContent=compare?`${sign(change)}　${sign(change*100/ref.value)}%`:'—'
-  $('basis').textContent=compare?'较参考昨收':fresh?'等待参考昨收':quote?'上次报价 '+fmt(quote.price)+' 美元':'等待新报价'
+  $('miniPrice').textContent=document.querySelector('.full-price').textContent=$('price').textContent
+  $('miniChange').textContent=compare?sign(change*100/ref.value)+'%':fresh?'XAU/USD':'伦敦金'
+  $('miniChange').className=compare?color(change):''
+  $('change').className=compare?color(change):''
+  $('change').innerHTML=compare?`${change?'<i>'+icon('arrow')+'</i>':''}${sign(change)}　${sign(change*100/ref.value)}%`:'—'
+  $('basis').textContent=compare?'较昨收 '+fmt(ref.value):fresh?'等待参考昨收':quote?'上次报价 '+fmt(quote.price)+' 美元':'等待新报价'
   $('sourceLabel').textContent=source?`${quote?.fallback?'金十异常 · ':''}${source} · ${stream?'推流':'2 秒轮询'} · ${quote?(time-quote.ts>3600000?when(quote.ts):clock(quote.ts))+' 报价':'同步中'}`:'国际参考行情 · 等待连接'
-  renderTechnical(fresh?quote.price:null,time)
+  renderTechnical(fresh?quote.price:null,time,quote?.ts)
   hourlyQuote('xauHour',fresh?{value:quote.price,ts:quote.ts,change}:null,time)
 }
 function updateAge(force=false) {
+  const time='北京时间 '+clock(now())
+  if($('spanTime').textContent!==time)$('spanTime').textContent=time
   const state=active()
   const age=quote?ago(now()-quote.ts):''
   const syncing=!sync && !fault
   const labels={waiting:'正在同步',fresh:age+'前',stale:'过期 '+age,clock:'时钟异常',offline:syncing?'正在同步':'已断流'}
   const statusText={waiting:'同步报价中',fresh:stream?'推流已连接':'监控中',stale:'报价延迟或休市',clock:'请检查时钟',offline:syncing?'重新同步中':'数据连接中断'}
   $('age').className='age '+(state==='offline'&&!syncing?'stale':state)
-  $('age').textContent=labels[state]
+  $('age').textContent=$('miniAge').textContent=$('fullAge').textContent=labels[state]
   $('status').textContent=statusText[state]
   status.className='live '+(state==='fresh'?'connected':state==='waiting'||syncing?'':'offline')
   $('gold').classList.toggle('dim',state!=='fresh')
@@ -75,7 +81,7 @@ function showTiming() {
     ${link(stream?'https://twelvedata.com/docs/websocket/websocket-getting-started':isWall?'https://wallstreetcn.com/markets':isJin?'https://mcp.jin10.com/app/doc.html':'https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD',source+' 行情来源')}
     ${latencyPanel()}
     <h3>走势和参考昨收</h3>
-    <p>金线来自${esc(history?.source)} 的 XAU/USD 参考价，每 30 秒读取，仅采用已完成的分钟线。5 和 15 分钟线由完整分钟线汇总。金色虚线是独立的盘中报价，不参与指标计算。不同来源可能存在价差。</p>
+    <p>折线与蜡烛图均来自${esc(history?.source)} 的 XAU/USD 参考价，每 30 秒读取，仅采用已完成的分钟线。5 和 15 分钟线由完整分钟线汇总。折线连接收盘价，蜡烛图显示开盘、最高、最低和收盘价。金色虚线是独立的盘中报价，不参与指标计算。不同来源可能存在价差。</p>
     <p>涨跌为盘中价对该历史源参考昨收的差额。${history?.close?'参考昨收 '+fmt(history.close.value)+'，源报价时间 '+when(history.close.ts)+'。':''}${esc(history?.errors?.join(' · '))}</p>
     ${link(history?.url,(history?.source||'')+' XAU/USD 分钟线')}
     <h3>涨跌颜色</h3>
@@ -205,16 +211,39 @@ addEventListener('pageshow',e=>{if(e.persisted)connect()})
 addEventListener('online',connect)
 addEventListener('offline',()=>{stop();fault='网络已断开';updateAge(true)})
 const links=[...document.querySelectorAll('nav a')]
+const header=document.querySelector('header')
+const priceRow=document.querySelector('.price-row')
+const navBar=document.querySelector('nav')
+let selectedLink
 function nav(){
   let current=links.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<innerHeight*.32).at(-1)||links[0]
   if (scrollY+innerHeight>=document.documentElement.scrollHeight-4)current=links.at(-1)
-  if (innerWidth>850 && current.hash==='#news' && location.hash!=='#news')current=links.find(a=>a.hash==='#policy')
-  links.forEach(a=>a.classList.toggle('active',a===current))
+  if (innerWidth>980 && current.hash==='#markets' && location.hash!=='#markets')current=links[0]
+  if (innerWidth>980 && current.hash==='#news' && location.hash!=='#news')current=links.find(a=>a.hash==='#policy')
+  if (scrollY<50)current=links[0]
+  header.classList.toggle('compact',priceRow.getBoundingClientRect().bottom<header.offsetHeight)
+  if(current===selectedLink)return
+  selectedLink=current
+  links.forEach(a=>{
+    a.classList.toggle('active',a===current)
+    if(a===current)a.setAttribute('aria-current','location')
+    else a.removeAttribute('aria-current')
+  })
+  alignNav()
 }
+function alignNav(){
+  if(!selectedLink)return
+  navBar.style.setProperty('--offset',selectedLink.offsetLeft+'px')
+  navBar.style.setProperty('--size',selectedLink.offsetWidth+'px')
+}
+new ResizeObserver(alignNav).observe(navBar)
 addEventListener('scroll',nav,{passive:true})
 addEventListener('hashchange',nav)
+addEventListener('resize',()=>{nav();alignNav()})
+document.fonts.ready.then(nav)
 connect()
 nav()
+import('./horizon.js')
 
 // When opening a shared section link, the preceding charts can grow as their
 // histories arrive. Keep the anchor aligned only until the user takes over.
@@ -226,8 +255,9 @@ if(entry) {
   const end=()=>{controls.abort();align.disconnect()}
   for(const key of ['pointerdown','touchstart','wheel','keydown','hashchange','pagehide'])
     addEventListener(key,end,{signal:controls.signal,passive:true})
-  for(const block of document.querySelectorAll('main > *')){
-    if(block.contains(target))break
+  for(const block of document.querySelectorAll('#gold,.overview,.overview>*,.content>section')){
+    if(block===target)break
+    if(block.contains(target))continue
     align.observe(block)
   }
   setTimeout(end,18000)

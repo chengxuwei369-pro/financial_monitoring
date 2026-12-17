@@ -1,0 +1,71 @@
+#plot {
+  --plot-gold:#f4c66e;
+  --plot-ink:#251906;
+  --plot-close:#363639;
+  position:relative;
+  isolation:isolate;
+  touch-action:pan-y pinch-zoom;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+[data-theme="light"] #plot {
+  --plot-gold:#b77709;
+  --plot-ink:white;
+  --plot-close:#ececef;
+}
+#plot #chart {
+  position:absolute;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  cursor:crosshair;
+  overflow:visible;
+  font-family:inherit;
+  font-variant-numeric:tabular-nums;
+}
+#plot #chart:focus-visible {
+  outline:1px solid var(--plot-gold);
+  outline-offset:4px;
+  border-radius:5px;
+}
+#plot #chartMsg {
+  position:absolute;
+  top:43%;
+  margin:0;
+  width:100%;
+  text-align:center;
+  color:var(--sub);
+  font-size:13px;
+  pointer-events:none;
+}
+#plot #tip {
+  position:absolute;
+  pointer-events:none;
+  z-index:1;
+  max-width:100%;
+  width:max-content;
+  padding:10px 12px;
+  color:var(--type);
+  background:var(--panel);
+  background:color-mix(in srgb,var(--panel) 94%, transparent);
+  backdrop-filter:blur(12px);
+  border:1px solid var(--line);
+  border-radius:10px;
+  box-shadow:0 5px 22px #0002;
+  font:inherit;
+  font-size:12px;
+  line-height:1.6;
+  font-variant-numeric:tabular-nums;
+}
+#plot #tip span {color:var(--sub)}
+#plot #tip div {
+  margin-top:5px;
+  display:grid;
+  grid-template-columns:auto auto auto auto;
+  gap:0 6px;
+}
+#plot #tip b {font-weight:550}
+#plot #tip b:first-of-type {margin-right:5px}
+#plot #tip strong {font-size:11px;font-weight:550}

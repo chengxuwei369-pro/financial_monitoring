@@ -3,59 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1014">
+<meta name="theme-color" content="#090909">
 <title>成功带你看世界 · 伦敦金与全球市场</title>
 <link rel="icon" href="/mark.svg">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/plot.css">
+<link rel="stylesheet" href="/insights.css">
 </head>
 <body>
 <header><div class="wrap head">
   <a class="brand" href="#gold"><img src="/mark.svg" width="34" height="34" alt="">成功带你看世界</a>
+  <a class="ticker" href="#gold" aria-label="返回伦敦金报价">
+    <i data-icon="ingot"></i><strong id="miniPrice">—</strong><span id="miniChange"></span>
+  </a>
   <nav aria-label="主导航">
     <a href="#gold" class="active"><i data-icon="chart"></i>金价概览</a>
-    <a href="#hourly"><i data-icon="hour"></i>小时趋势</a>
     <a href="#markets"><i data-icon="bars"></i>关联市场</a>
+    <a href="#hourly"><i data-icon="hour"></i>小时趋势</a>
     <a href="#liquidity"><i data-icon="water"></i>流动性</a>
     <a href="#policy"><i data-icon="bank"></i>政策追踪</a>
     <a href="#news"><i data-icon="news"></i>重要资讯</a>
   </nav>
-  <div class="live"><span class="dot"></span><span id="status">正在连接</span></div>
-  <button class="icon-button" id="theme" aria-label="切换到浅色模式"><i data-icon="sun"></i><i data-icon="moon"></i></button>
-  <button class="icon-button" id="sources" aria-label="查看数据源和时效"><i data-icon="info"></i></button>
+  <div class="tools">
+    <button class="live" id="sources" aria-label="查看数据源和时效"><span class="dot"></span><span id="status">正在连接</span><span id="miniAge"></span></button>
+    <button class="icon-button" id="search" aria-label="搜索和快速跳转" title="搜索和快速跳转 (⌘ K)" aria-keyshortcuts="Meta+k Control+k"><i data-icon="search"></i></button>
+    <button class="icon-button" id="theme" aria-label="切换到浅色模式"><i data-icon="sun"></i><i data-icon="moon"></i></button>
+  </div>
 </div></header>
-<main class="wrap">
-  <section id="gold" class="grid">
-    <article class="panel hero">
-      <div class="intro">
-        <img class="bullion" alt="" src="/ingots.svg">
-        <div class="line"><h1>伦敦现货黄金</h1><span class="symbol">XAU/USD</span>
-          <button id="age" class="age waiting">同步中</button>
-        </div>
-        <div class="price-row"><strong id="price">—</strong><span>美元/盎司</span></div>
-        <div class="change-row"><b id="change">—</b><span id="basis">较参考昨收</span></div>
-        <button class="source" id="timing"><span id="sourceLabel">国际参考行情 · 等待报价</span><i data-icon="right"></i></button>
+<main>
+  <section id="gold" aria-labelledby="goldName">
+    <div class="horizon" aria-hidden="true">
+      <svg width="0" height="0"><filter id="paper" color-interpolation-filters="sRGB"><feColorMatrix values="-.28 -.04 0 0 1.02  -.44 -.18 0 0 1.03  -.55 -.38 0 0 1.04  0 0 0 1 0"/></filter></svg>
+      <div id="dunes"><img src="/ridge-a.webp" alt=""><img src="/ridge-b.webp" alt=""><img src="/ridge-c.webp" alt=""><canvas></canvas></div>
+    </div>
+    <div class="wrap intro">
+      <div class="line"><i data-icon="ingot"></i><h1 id="goldName">伦敦现货黄金</h1><span class="symbol">XAU/USD</span></div>
+      <div class="price-row"><strong id="price">—</strong><span>美元 / 盎司</span></div>
+      <div class="change-row"><b id="change">—</b><span id="basis">较参考昨收</span></div>
+      <div class="source-row">
+        <button class="source" id="timing"><span id="sourceLabel">国际参考行情 · 等待报价</span></button>
+        <button id="age" class="age waiting">同步中</button>
       </div>
-      <div class="toolbar">
-        <div class="periods" id="periods" aria-label="图表周期">
-          <button data-minutes="1">1 分钟</button><button class="selected" data-minutes="5">5 分钟</button><button data-minutes="15">15 分钟</button>
-        </div>
-        <button id="openHour" aria-label="查看小时均线">1 小时</button>
-        <button class="toggle" id="toggle" aria-pressed="true"><i data-icon="pin"></i>信号</button>
-        <button class="icon-button" id="expand" aria-label="放大图表"><i data-icon="expand"></i></button>
-      </div>
-      <div id="plot"><svg role="img" aria-label="伦敦现货黄金收盘价走势图" id="chart"></svg>
-        <div id="tip" hidden></div><p id="chartMsg">正在读取已收盘的分钟线…</p>
-      </div>
-      <div class="chart-foot"><span id="historyTime">等待已收盘行情</span><span hidden><u></u>盘中参考</span></div>
-    </article>
-    <article class="panel review">
-      <div class="section-title"><i data-icon="pulse"></i><h2>盘面解读</h2><span class="caption" id="reviewTime"></span></div>
-      <div id="reading" class="reading">正在核对收盘数据…</div>
-      <div class="levels" id="levels"></div>
-      <button class="detail-link" id="signals">查看技术信号与依据<i data-icon="right"></i></button>
-    </article>
+      <button id="motion" class="icon-button" aria-label="暂停背景动画" title="暂停背景动画"><i data-icon="pause"></i></button>
+    </div>
   </section>
+  <div class="wrap content">
+    <div class="overview">
+      <article class="panel hero" aria-label="金价走势">
+        <div class="section-title">
+          <h2>金价走势</h2><span class="full-price"></span><span id="fullAge"></span>
+          <div class="chart-tools">
+            <div id="chartModes" aria-label="图表样式">
+              <button data-mode="line" class="selected" aria-label="折线图" title="折线图"><i data-icon="line"></i></button>
+              <button data-mode="candle" aria-label="蜡烛图" title="蜡烛图"><i data-icon="candles"></i></button>
+            </div>
+            <button class="toggle" id="toggle" aria-pressed="true" title="显示或隐藏技术信号"><i data-icon="signals"></i>信号</button>
+            <button class="icon-button" id="expand" aria-label="放大图表"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div class="periods" id="periods" aria-label="图表周期">
+            <button data-minutes="1">1 分钟</button><button class="selected" data-minutes="5">5 分钟</button><button data-minutes="15">15 分钟</button>
+          </div>
+          <button id="openHour" aria-label="查看小时均线">1 小时<i data-icon="out"></i></button>
+          <span id="spanTime" class="caption"></span>
+        </div>
+        <div id="plot"><svg role="img" aria-label="伦敦现货黄金收盘价走势图" id="chart"></svg>
+          <div id="tip" hidden></div><p id="chartMsg">正在读取已收盘的分钟线…</p>
+        </div>
+        <div class="chart-foot"><span id="historyTime">等待已收盘行情</span><span hidden><u></u>盘中参考</span></div>
+      </article>
+      <section id="markets" class="panel">
+        <div class="section-title"><h2>关联市场</h2><button id="marketInfo" class="hint" aria-label="关联市场更新规则"><i data-icon="info"></i></button><span class="caption">日涨跌</span></div>
+        <div class="market-grid" id="quotes"></div>
+        <div id="marketWarning" class="warning"></div>
+      </section>
+      <article class="panel review" id="review">
+        <div class="section-title"><i data-icon="pulse"></i><h2>盘面解读</h2><span class="caption" id="reviewTime"></span>
+          <button class="detail-link" id="signals">技术信号与依据<i data-icon="right"></i></button>
+        </div>
+        <div id="reading" class="reading">正在核对收盘数据…</div>
+        <div class="levels" id="levels"></div>
+      </article>
+    </div>
   <section id="hourly" class="panel">
     <div class="section-title"><i data-icon="chart"></i><h2>小时趋势</h2>
       <div id="hourTabs" class="filters"><button data-value="xauHour" class="selected">伦敦金</button><button data-value="dxy">美元指数</button></div>
@@ -75,11 +106,6 @@
         <div id="hourFoot"></div>
       </div>
     </div>
-  </section>
-  <section id="markets" class="panel">
-    <div class="section-title"><i data-icon="bars"></i><h2>关联市场</h2><span class="caption">30 秒检查 · 实际利率日终</span></div>
-    <div class="market-grid" id="quotes"></div>
-    <div id="marketWarning" class="warning"></div>
   </section>
   <section id="liquidity">
     <article class="panel liq-summary">
@@ -110,7 +136,12 @@
     </section>
   </div>
   <footer>国际现货参考行情 · 时间为北京时间，官方报告日期按来源所在地显示<br>技术观察仅描述历史与盘中变化，数据可能延迟。</footer>
+  </div>
 </main>
+<dialog id="finder" aria-label="搜索和快速跳转">
+  <div class="finder-head"><i data-icon="search"></i><input id="query" placeholder="搜索市场、指标或功能" type="search" autocomplete="off" aria-label="搜索市场、指标或功能"><button id="dismiss">取消</button></div>
+  <div id="results"></div>
+</dialog>
 <dialog id="sheet" aria-labelledby="sheetTitle">
   <div class="sheet-header"><h2 id="sheetTitle"></h2><button id="close" class="icon-button" aria-label="关闭"><i data-icon="close"></i></button></div>
   <div id="sheetBody"></div>
